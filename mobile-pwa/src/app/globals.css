@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #f5f6f4;
+  --ink-primary: #182224;
+  --ink-muted: #617173;
+  --phc-teal: #0d6e6e;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Safe area padding untuk iOS PWA standalone */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Tekstur halus untuk kartu kepesertaan digital */
+.phc-card-surface {
+  background-color: #0b5d5e;
+  background-image:
+    radial-gradient(circle at 92% 14%, rgba(255, 255, 255, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 8% 95%, rgba(169, 216, 211, 0.16) 0%, transparent 45%);
+}

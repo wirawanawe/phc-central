@@ -1,0 +1,71 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: phc-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-phc_root_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-phc_central}
+      MYSQL_USER: ${MYSQL_USER:-phc_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-phc_app_secret}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/01_sync_management.sql:/docker-entrypoint-initdb.d/01_sync_management.sql:ro
+      - ./database/02_clinic_tables.sql:/docker-entrypoint-initdb.d/02_clinic_tables.sql:ro
+      - ./database/03_analytic_views.sql:/docker-entrypoint-initdb.d/03_analytic_views.sql:ro
+      - ./database/04_seed_simulation.sql:/docker-entrypoint-initdb.d/04_seed_simulation.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-phc_root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  sync-engine:
+    build:
+      context: ./sync-engine
+      dockerfile: Dockerfile
+    container_name: phc-sync-engine
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-phc_central}
+      MYSQL_USER: ${MYSQL_USER:-phc_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-phc_app_secret}
+      MYSQL_USE_SSL: ${MYSQL_USE_SSL:-false}
+      MYSQL_SSL_CA: ${MYSQL_SSL_CA:-}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-5}
+      SYNC_LOOKBACK_MINUTES: ${SYNC_LOOKBACK_MINUTES:-2}
+      SYNC_BATCH_SIZE: ${SYNC_BATCH_SIZE:-500}
+      MSSQL_DRIVER: ${MSSQL_DRIVER:-ODBC Driver 18 for SQL Server}
+      MSSQL_TRUST_SERVER_CERT: ${MSSQL_TRUST_SERVER_CERT:-yes}
+      MSSQL_TIMEOUT_SECONDS: ${MSSQL_TIMEOUT_SECONDS:-30}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: phc-dashboard
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${DASHBOARD_PORT:-3000}:3000"
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-phc_central}
+      MYSQL_USER: ${MYSQL_USER:-phc_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-phc_app_secret}
+      MYSQL_USE_SSL: ${MYSQL_USE_SSL:-false}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-PHC Multi-Klinik Analytics}
+
+volumes:
+  mysql_data:
